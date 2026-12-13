@@ -1,0 +1,6 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages": [],
+ "name": "taxReferences",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

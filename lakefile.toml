@@ -1,0 +1,6 @@
+name = "taxReferences"
+version = "0.1.0"
+defaultTargets = ["TaxReferences"]
+
+[[lean_lib]]
+name = "TaxReferences"
