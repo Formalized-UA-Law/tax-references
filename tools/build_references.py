@@ -6,8 +6,8 @@ the part its words name, and the article and the part its anchor stands in.
 The Tax Code numbers its provisions by points («пункт 14.1», «підпункт 14.1.1»),
 so few references name a part; the dotted references are checked by pins.
 
-The skeleton does not contain the Tax Code. The headings are read from the
-corpus text alone and are not compared with the skeleton.
+The slice stands on the corpus and skeleton commits that contain the Tax Code;
+they are later than the commits the other slices pin.
 """
 
 from __future__ import annotations
@@ -25,11 +25,12 @@ DEFAULT_CORPUS = ROOT.parent / "source-of-truth"
 DEFAULT_SKELETON = ROOT.parent / "skeleton"
 
 CORPUS_COMMIT = "3a4cdbefcbc1e3e774b97609944ad969a5437f7a"
+SKELETON_COMMIT = "6a8d64080211f1d5cc9b15017b5ce1e29b6138ab"
 SOURCE_SHA256 = "37a59d1c719e3dbb171ceca99bd73172e13bda2dec6217d22c920f82a5cba81c"
 NREG = "2755-17"
 ACT_DIR = "2755-17"
 SKELETON_SLUG = "2755-17"
-SKELETON_LEAN = "taxCode"
+SKELETON_LEAN = "tax"
 EDITION_DATE = "2026-11-28"
 EXPECTED_ARTICLES = 315
 
@@ -800,6 +801,8 @@ def build(corpus: Path, skeleton: Path) -> dict:
     self_test()
     if git_head(corpus) != CORPUS_COMMIT:
         raise SystemExit("source-of-truth HEAD is not the pinned commit")
+    if git_head(skeleton) != SKELETON_COMMIT:
+        raise SystemExit("skeleton HEAD is not the pinned commit")
     act = corpus / "acts" / ACT_DIR
     meta = json.loads((act / "meta.json").read_text(encoding="utf-8"))
     if sha256(act / "source.htm") != SOURCE_SHA256 or meta["sha256"] != SOURCE_SHA256:
@@ -811,11 +814,12 @@ def build(corpus: Path, skeleton: Path) -> dict:
     parsed = walk_references(lines, TITLE_ON_NEXT_LINE, BODY_NOTES)
     if len(parsed["headings"]) != EXPECTED_ARTICLES:
         raise ParseError(f"heading count {len(parsed['headings'])}")
+    check_headings_against_skeleton(parsed["headings"], skeleton)
     for r in parsed["references"]:
         del r["text"]
     data = {
         "corpusCommit": CORPUS_COMMIT,
-        "skeletonCommit": None,
+        "skeletonCommit": SKELETON_COMMIT,
         "nreg": NREG,
         "editionDate": EDITION_DATE,
         "sourceSha256": SOURCE_SHA256,
@@ -844,6 +848,14 @@ def build(corpus: Path, skeleton: Path) -> dict:
     ]
     check_corpus(data)
     return data
+
+
+def check_headings_against_skeleton(headings: list[dict], skeleton: Path) -> None:
+    """The headings of the text are the articles of the skeleton, in order, with the same codes."""
+    saved = json.loads((skeleton / "data" / "skeleton.json").read_text(encoding="utf-8"))
+    act = next(item for item in saved["acts"] if item["slug"] == SKELETON_SLUG)
+    if act["lean"] != SKELETON_LEAN or [a["code"] for a in act["articles"]] != [h["code"] for h in headings]:
+        raise ParseError("the headings are not the articles of the skeleton")
 
 
 def write_outputs(data: dict) -> None:
